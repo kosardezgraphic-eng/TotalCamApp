@@ -201,7 +201,7 @@ class MainActivity:ComponentActivity(){
 @Composable private fun ReportsScreen(points:List<SurveyPoint>,station:String,model:String,en:Boolean,onExport:()->Unit,closure:()->Double){
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text(if(en)"Project report" else "گزارش پروژه",style=MaterialTheme.typography.titleLarge)
-  Card { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Instrument: Leica $model");Text("Station: $station");Text("Points: ${points.size}");Text("Traverse endpoint closure: ${"%.4f".format(Locale.US,closure())} m");Text(if(points.isEmpty())if(en)"No points recorded yet." else "هنوز نقطه‌ای ثبت نشده است." else if(en)"Point list is available below." else "فهرست نقاط در ادامه آمده است.")} }
+  Card { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Instrument: Leica $model");Text("Station: $station");Text("Points: ${points.size}");Text("First-to-last point separation: ${"%.4f".format(Locale.US,closure())} m");Text(if(points.isEmpty())if(en)"No points recorded yet." else "هنوز نقطه‌ای ثبت نشده است." else if(en)"Point list is available below." else "فهرست نقاط در ادامه آمده است.")} }
   Button(onClick=onExport,enabled=points.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(if(en)"Export CSV to Downloads" else "خروجی CSV در پوشه دانلود")}
   points.forEach{p->Text("${p.name} | ${p.code} | E ${"%.3f".format(Locale.US,p.e)} | N ${"%.3f".format(Locale.US,p.n)} | Z ${"%.3f".format(Locale.US,p.z)}")}
  }
