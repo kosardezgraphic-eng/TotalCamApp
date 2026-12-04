@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -42,6 +43,7 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{TotalCamApp()}}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun TotalCamApp(){
  val context= LocalContext.current
  val prefs= remember { context.getSharedPreferences("totalcam-project",0) }
@@ -82,9 +84,14 @@ class MainActivity:ComponentActivity(){
      if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q) put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/TotalCam")
    }
    runCatching {
-     val uri=context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values) ?: error("Cannot create report")
-     context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(header+body)} ?: error("Cannot write report")
-     Toast.makeText(context,if(english)"CSV saved in Downloads/TotalCam" else "گزارش در پوشه Downloads/TotalCam ذخیره شد",Toast.LENGTH_LONG).show()
+     if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q) {
+       val uri=context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values) ?: error("Cannot create report")
+       context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(header+body)} ?: error("Cannot write report")
+     } else {
+       val dir=context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: error("Storage unavailable")
+       File(dir,"TotalCam_${stationName}_report.csv").writeText(header+body)
+     }
+     Toast.makeText(context,if(english)"CSV report exported" else "گزارش CSV ذخیره شد",Toast.LENGTH_LONG).show()
    }.onFailure { Toast.makeText(context,it.message ?: "Export failed",Toast.LENGTH_LONG).show() }
  }
  MaterialTheme(colorScheme=darkColorScheme()){
@@ -113,6 +120,9 @@ class MainActivity:ComponentActivity(){
   OutlinedTextField(station,onStation,label={Text(if(en)"Station ID" else "شناسه ایستگاه")},modifier=Modifier.fillMaxWidth(),singleLine=true)
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){NumberField(e,onE,if(en)"Easting (m)" else "مختصات E (متر)",Modifier.weight(1f));NumberField(n,onN,if(en)"Northing (m)" else "مختصات N (متر)",Modifier.weight(1f))}
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){NumberField(z,onZ,if(en)"Elevation (m)" else "ارتفاع Z (متر)",Modifier.weight(1f));NumberField(ih,onIh,if(en)"Instrument height (m)" else "ارتفاع دستگاه (متر)",Modifier.weight(1f))}
+  Text(if(en)"Field view" else "نمای محیط برداشت",style=MaterialTheme.typography.titleMedium)
+  val context= LocalContext.current
+  AndroidView(factory={FieldScene(context)},modifier=Modifier.fillMaxWidth().height(190.dp))
   Card { Column(Modifier.padding(14.dp)){Text(if(en)"Instrument keys / workflow" else "گردش‌کار کلیدهای دستگاه",fontWeight=FontWeight.Bold);Text("MENU → JOB → SETUP → STATION → ORIENT → MEASURE → DATA") ;Text(if(en)"TS06 and TS09 profiles share generic surveying math; real firmware menus vary by model and firmware." else "پروفایل‌ها از موتور محاسبات مشترک استفاده می‌کنند؛ منوهای واقعی ممکن است با مدل و نسخه Firmware تفاوت داشته باشند.")} }
  }
 }
