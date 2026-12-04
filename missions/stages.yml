@@ -1,0 +1,12 @@
+version: 1
+instrument_profiles: [TS06, TS09]
+progression: sequential
+missions:
+  - { id: 1, key: instrument_basics, difficulty: beginner, objective: "Select instrument, units, prism constant and measurement mode" }
+  - { id: 2, key: setup_leveling, difficulty: beginner, objective: "Center and level; enter station coordinates and instrument height" }
+  - { id: 3, key: angle_distance, difficulty: intermediate, objective: "Measure horizontal angle, vertical angle and slope distance" }
+  - { id: 4, key: backsight_orientation, difficulty: intermediate, objective: "Orient station using a known backsight point" }
+  - { id: 5, key: topographic_survey, difficulty: intermediate, objective: "Capture terrain detail points with feature codes" }
+  - { id: 6, key: stakeout, difficulty: advanced, objective: "Stake design coordinates and minimize residuals" }
+  - { id: 7, key: road_alignment, difficulty: advanced, objective: "Set out alignment, offsets and cross sections" }
+  - { id: 8, key: traverse_quality, difficulty: expert, objective: "Compute traverse misclosure and produce quality report" }
