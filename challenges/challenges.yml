@@ -1,0 +1,8 @@
+version: 1
+random_challenges:
+  - { id: wrong_prism_height, category: prism, severity: medium, prompt: "Detect elevation bias caused by incorrect prism height." }
+  - { id: blocked_line_of_sight, category: visibility, severity: medium, prompt: "A building blocks line of sight; choose an alternate setup." }
+  - { id: bad_backsight, category: orientation, severity: high, prompt: "Verify an inconsistent backsight coordinate independently." }
+  - { id: duplicate_point, category: data_quality, severity: low, prompt: "Find a duplicated point code and coordinate." }
+  - { id: traverse_misclosure, category: traverse, severity: high, prompt: "Inspect observations when traverse closure exceeds tolerance." }
+  - { id: unstable_setup, category: setup, severity: high, prompt: "Re-level an unstable setup and repeat the observation." }
