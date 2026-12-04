@@ -1,0 +1,20 @@
+package com.totalcam.simulator
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+
+private data class Mission(val id:Int,val fa:String,val en:String,val detail:String,val level:String)
+private val missions=listOf(
+ Mission(1,"آشنایی با دستگاه","Instrument basics","انتخاب مدل، واحدها و تنظیمات اولیه","مقدماتی"), Mission(2,"استقرار و تراز","Setup & leveling","تراز، شاقول و تعریف ایستگاه","مقدماتی"), Mission(3,"اندازه‌گیری زاویه و فاصله","Angles & distance","قرائت افقی، قائم و فاصله شیب‌دار","متوسط"), Mission(4,"توجیه و پشت‌دید","Orientation & backsight","تعریف ایستگاه و توجیه با نقطه معلوم","متوسط"), Mission(5,"برداشت توپوگرافی","Topographic survey","برداشت عوارض و کدگذاری نقاط","متوسط"), Mission(6,"پیاده‌سازی نقاط","Stakeout","ورود مختصات طراحی و کنترل اختلاف","پیشرفته"), Mission(7,"عملیات مسیر","Road & alignment","آفست، مقاطع و کنترل شیب","پیشرفته"), Mission(8,"پیمایش و کنترل کیفیت","Traverse & QC","خطای بست و گزارش نهایی","تخصصی"))
+class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{TotalCamApp()}}}
+@Composable private fun TotalCamApp(){var model by remember{mutableStateOf("TS06")};var english by remember{mutableStateOf(false)};var selected by remember{mutableIntStateOf(1)};var challenge by remember{mutableStateOf("برای شروع، مدل دستگاه و مأموریت را انتخاب کن.")};val context= LocalContext.current;MaterialTheme(colorScheme=darkColorScheme()){Scaffold{pad->LazyColumn(Modifier.fillMaxSize().padding(pad).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){item{Text("TOTALCAM",style=MaterialTheme.typography.headlineMedium);Text(if(english)"Total Station Training Simulator" else "شبیه‌ساز آموزشی توتال‌استیشن TS06 / TS09");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=model=="TS06",onClick={model="TS06"},label={Text("Leica TS06")});FilterChip(selected=model=="TS09",onClick={model="TS09"},label={Text("Leica TS09")});FilterChip(selected=english,onClick={english=!english},label={Text(if(english)"English" else "فارسی")})}};item{Text(if(english)"3D field scene" else "نمای سه‌بعدی محیط نقشه‌برداری",style=MaterialTheme.typography.titleMedium);AndroidView(factory={FieldScene(context)},modifier=Modifier.fillMaxWidth().height(190.dp));Text("Station S1 • Prism P1 • Local grid",style=MaterialTheme.typography.bodySmall)};item{Text(if(english)"Training missions" else "مراحل آموزشی",style=MaterialTheme.typography.titleLarge)};items(missions){m->ElevatedCard(onClick={selected=m.id},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("${m.id}. "+if(english)m.en else m.fa,style=MaterialTheme.typography.titleMedium);Text(m.detail);Text(m.level,style=MaterialTheme.typography.labelSmall);if(selected==m.id)Text(if(english)"Selected mission" else "مأموریت انتخاب‌شده",color=MaterialTheme.colorScheme.primary)}}};item{Button(onClick={val options=listOf("ارتفاع منشور اشتباه است؛ اثر آن را بر تراز نقطه بررسی کن.","دید مستقیم به منشور مسدود شده؛ ایستگاه جایگزین انتخاب کن.","نقطه پشت‌دید مختصات نامعتبر دارد؛ کنترل مستقل انجام بده.","خطای بست از حد مجاز بیشتر است؛ مشاهدات را بازبینی کن.");challenge=options.random()},modifier=Modifier.fillMaxWidth()){Text(if(english)"Generate random challenge" else "ایجاد چالش تصادفی")};Text(challenge,Modifier.padding(top=8.dp))};item{Text("محاسبه نمونه مختصات",style=MaterialTheme.typography.titleMedium);val point=SurveyMath.polarToPoint(Point3("S1",1000.0,1000.0,100.0),PolarObservation(25.0,45.0),"P1");Text("E=${"%.3f".format(point.e)}  N=${"%.3f".format(point.n)}  Z=${"%.3f".format(point.z)}")}}}}}
