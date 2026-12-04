@@ -1,0 +1,6 @@
+model: Leica TS09
+simulation_profile: training
+angle_unit: degree
+distance_unit: meter
+features: [angle_measurement, distance_measurement, backsight, topographic_survey, stakeout, advanced_measurement_practice]
+note: "Illustrative training profile; not a certified firmware or hardware emulator."
