@@ -65,6 +65,7 @@ class MainActivity:ComponentActivity(){
  var targetN by remember { mutableStateOf("1017.678") }
  var targetZ by remember { mutableStateOf("100.000") }
  var selectedMission by remember { mutableIntStateOf(1) }
+ var orientCorrection by remember { mutableDoubleStateOf(prefs.getFloat("orientation",0f).toDouble()) }
  var challenge by remember { mutableStateOf("برای دریافت سناریوی تمرینی، دکمه چالش تصادفی را بزنید.") }
  var status by remember { mutableStateOf("") }
  val points= remember { mutableStateListOf<SurveyPoint>().apply {
@@ -96,14 +97,15 @@ class MainActivity:ComponentActivity(){
  }
  MaterialTheme(colorScheme=darkColorScheme()){
   Scaffold(topBar={ TopAppBar(title={Column{Text("TOTALCAM",fontWeight=FontWeight.Bold);Text(if(english)"TS06 / TS09 Survey Simulator" else "شبیه‌ساز نقشه‌برداری TS06 / TS09",style=MaterialTheme.typography.labelSmall)}},actions={TextButton(onClick={english=!english}){Text(if(english)"FA" else "EN")}}) },
-   bottomBar={ NavigationBar { listOf(if(english)"Instrument" else "دستگاه",if(english)"Survey" else "برداشت",if(english)"Stakeout" else "پیاده‌سازی",if(english)"Missions" else "مأموریت",if(english)"Reports" else "گزارش").forEachIndexed{i,label->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={},label={Text(label)})} } }
+   bottomBar={ NavigationBar { listOf(if(english)"Instrument" else "دستگاه",if(english)"Survey" else "برداشت",if(english)"Stakeout" else "پیاده‌سازی",if(english)"Missions" else "مأموریت",if(english)"Traverse" else "پیمایش",if(english)"Reports" else "گزارش").forEachIndexed{i,label->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={},label={Text(label)})} } }
   ){ padding ->
    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=14.dp)) {
     when(tab){
-     0 -> InstrumentScreen(model,{model=it;persist()},stationName,{stationName=it;persist()},e0,{e0=it;persist()},n0,{n0=it;persist()},z0,{z0=it;persist()},ih,{ih=it;persist()},english)
-     1 -> SurveyScreen(distance,{distance=it},azimuth,{azimuth=it},vertical,{vertical=it},pointName,{pointName=it},pointCode,{pointCode=it},prism,{prism=it},e0,n0,z0,ih,points,{points.add(it);persist();status=if(english)"Point stored" else "نقطه ثبت شد"},status,english)
+     0 -> InstrumentScreen(model,{model=it;persist()},stationName,{stationName=it;persist()},e0,{e0=it;persist()},n0,{n0=it;persist()},z0,{z0=it;persist()},ih,{ih=it;persist()},english,{orientCorrection=it;prefs.edit().putFloat("orientation",it.toFloat()).apply()})
+     1 -> SurveyScreen(distance,{distance=it},azimuth,{azimuth=it},vertical,{vertical=it},pointName,{pointName=it},pointCode,{pointCode=it},prism,{prism=it},e0,n0,z0,ih,orientCorrection,points,{points.add(it);persist();status=if(english)"Point stored" else "نقطه ثبت شد"},status,english)
      2 -> StakeoutScreen(targetE,{targetE=it},targetN,{targetN=it},targetZ,{targetZ=it},e0,n0,z0,english)
      3 -> MissionsScreen(selectedMission,{selectedMission=it},challenge,{challenge=it},english)
+     4 -> TraverseScreen(e0,n0,z0,english)
      else -> ReportsScreen(points,stationName,model,english,{exportCsv()}, { if(points.size>=2) SurveyMath.closure(points.map{Point3(it.name,it.e,it.n,it.z)}) else 0.0 })
     }
    }
@@ -112,7 +114,7 @@ class MainActivity:ComponentActivity(){
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun InstrumentScreen(model:String,onModel:(String)->Unit,station:String,onStation:(String)->Unit,e:String,onE:(String)->Unit,n:String,onN:(String)->Unit,z:String,onZ:(String)->Unit,ih:String,onIh:(String)->Unit,en:Boolean){
+@Composable private fun InstrumentScreen(model:String,onModel:(String)->Unit,station:String,onStation:(String)->Unit,e:String,onE:(String)->Unit,n:String,onN:(String)->Unit,z:String,onZ:(String)->Unit,ih:String,onIh:(String)->Unit,en:Boolean,onOrientation:(Double)->Unit){
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text(if(en)"Instrument configuration" else "تنظیمات دستگاه و ایستگاه",style=MaterialTheme.typography.titleLarge)
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=model=="TS06",onClick={onModel("TS06")},label={Text("Leica TS06")});FilterChip(selected=model=="TS09",onClick={onModel("TS09")},label={Text("Leica TS09")})}
@@ -123,11 +125,20 @@ class MainActivity:ComponentActivity(){
   Text(if(en)"Field view" else "نمای محیط برداشت",style=MaterialTheme.typography.titleMedium)
   val context= LocalContext.current
   AndroidView(factory={FieldScene(context)},modifier=Modifier.fillMaxWidth().height(190.dp))
+  var backE by remember { mutableStateOf("1100.000") }
+  var backN by remember { mutableStateOf("1000.000") }
+  var circle by remember { mutableStateOf("0.000") }
+  var computed by remember { mutableStateOf<Double?>(null) }
+  Text(if(en)"Backsight orientation" else "توجیه دستگاه با پشت‌دید",style=MaterialTheme.typography.titleMedium)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){NumberField(backE,{backE=it},if(en)"Backsight E" else "مختصات E پشت‌دید",Modifier.weight(1f));NumberField(backN,{backN=it},if(en)"Backsight N" else "مختصات N پشت‌دید",Modifier.weight(1f))}
+  NumberField(circle,{circle=it},if(en)"Observed circle reading °" else "قرائت دایره افقی روی پشت‌دید (درجه)")
+  Button(onClick={val se=e.toDoubleOrNull();val sn=n.toDoubleOrNull();val be=backE.toDoubleOrNull();val bn=backN.toDoubleOrNull();val cr=circle.toDoubleOrNull();if(se!=null&&sn!=null&&be!=null&&bn!=null&&cr!=null){computed=SurveyMath.orientationCorrection(Point3("ST",se,sn),Point3("BS",be,bn),cr);computed?.let(onOrientation)}},modifier=Modifier.fillMaxWidth()){Text(if(en)"Calculate and apply orientation" else "محاسبه و اعمال توجیه")}
+  computed?.let{Text((if(en)"Orientation correction: " else "تصحیح توجیه: ")+ "%.4f°".format(Locale.US,it),color=MaterialTheme.colorScheme.primary)}
   Card { Column(Modifier.padding(14.dp)){Text(if(en)"Instrument keys / workflow" else "گردش‌کار کلیدهای دستگاه",fontWeight=FontWeight.Bold);Text("MENU → JOB → SETUP → STATION → ORIENT → MEASURE → DATA") ;Text(if(en)"TS06 and TS09 profiles share generic surveying math; real firmware menus vary by model and firmware." else "پروفایل‌ها از موتور محاسبات مشترک استفاده می‌کنند؛ منوهای واقعی ممکن است با مدل و نسخه Firmware تفاوت داشته باشند.")} }
  }
 }
 
-@Composable private fun SurveyScreen(distance:String,onDistance:(String)->Unit,az:String,onAz:(String)->Unit,vert:String,onVert:(String)->Unit,name:String,onName:(String)->Unit,code:String,onCode:(String)->Unit,prism:String,onPrism:(String)->Unit,e:String,n:String,z:String,ih:String,points:List<SurveyPoint>,onSave:(SurveyPoint)->Unit,status:String,en:Boolean){
+@Composable private fun SurveyScreen(distance:String,onDistance:(String)->Unit,az:String,onAz:(String)->Unit,vert:String,onVert:(String)->Unit,name:String,onName:(String)->Unit,code:String,onCode:(String)->Unit,prism:String,onPrism:(String)->Unit,e:String,n:String,z:String,ih:String,orientation:Double,points:List<SurveyPoint>,onSave:(SurveyPoint)->Unit,status:String,en:Boolean){
  var result by remember { mutableStateOf<SurveyPoint?>(null) }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Text(if(en)"Observation / measure" else "اندازه‌گیری و برداشت نقطه",style=MaterialTheme.typography.titleLarge)
@@ -137,7 +148,7 @@ class MainActivity:ComponentActivity(){
   Button(onClick={
    val d=distance.toDoubleOrNull();val a=az.toDoubleOrNull();val v=vert.toDoubleOrNull();val stE=e.toDoubleOrNull();val stN=n.toDoubleOrNull();val stZ=z.toDoubleOrNull();val inst=ih.toDoubleOrNull();val ph=prism.toDoubleOrNull()
    if(d==null||a==null||v==null||stE==null||stN==null||stZ==null||inst==null||ph==null||d<=0||name.isBlank()) result=null
-   else {val p=SurveyMath.polarToPoint(Point3("ST",stE,stN,stZ+inst),PolarObservation(d,a,v),name);result=SurveyPoint(name,p.e,p.n,p.z-ph,code,d,a)}
+   else {val p=SurveyMath.polarToPoint(Point3("ST",stE,stN,stZ+inst),PolarObservation(d,a+orientation,v),name);result=SurveyPoint(name,p.e,p.n,p.z-ph,code,d,a)}
   },modifier=Modifier.fillMaxWidth()){Text(if(en)"Calculate observation" else "محاسبه قرائت")}
   result?.let{p->Card { Column(Modifier.padding(12.dp)){Text("E = ${"%.4f".format(Locale.US,p.e)} m");Text("N = ${"%.4f".format(Locale.US,p.n)} m");Text("Z = ${"%.4f".format(Locale.US,p.z)} m");Button(onClick={onSave(p);result=null},modifier=Modifier.fillMaxWidth()){Text(if(en)"Save point" else "ذخیره نقطه")}}} }
   if(status.isNotBlank()) Text(status,color=MaterialTheme.colorScheme.primary)
@@ -164,6 +175,26 @@ class MainActivity:ComponentActivity(){
   missions.forEach{m->ElevatedCard(onClick={onSelected(m.id)},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text("${m.id}. "+if(en)m.en else m.fa,fontWeight=FontWeight.Bold);Text(m.detail);Text(m.level,color=MaterialTheme.colorScheme.primary);if(selected==m.id)Text(if(en)"CURRENT MISSION" else "مأموریت انتخاب‌شده")}}}
   Button(onClick={onChallenge(options.random())},modifier=Modifier.fillMaxWidth()){Text(if(en)"Generate random challenge" else "ساخت چالش تصادفی")}
   Card { Text(challenge,Modifier.padding(14.dp)) }
+ }
+}
+
+@Composable private fun TraverseScreen(e0:String,n0:String,z0:String,en:Boolean){
+ var legName by remember { mutableStateOf("L1") }
+ var legDistance by remember { mutableStateOf("100.000") }
+ var legAzimuth by remember { mutableStateOf("90.000") }
+ val legs= remember { mutableStateListOf<TraverseLeg>() }
+ var result by remember { mutableStateOf<TraverseResult?>(null) }
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Text(if(en)"Closed traverse adjustment" else "محاسبه و تعدیل پیمایش بسته",style=MaterialTheme.typography.titleLarge)
+  Text(if(en)"Start point: E $e0 / N $n0" else "نقطه شروع: E $e0 / N $n0")
+  OutlinedTextField(legName,{legName=it},label={Text(if(en)"Next point name" else "نام رأس بعدی")},modifier=Modifier.fillMaxWidth())
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){NumberField(legDistance,{legDistance=it},if(en)"Distance (m)" else "طول ضلع (متر)",Modifier.weight(1f));NumberField(legAzimuth,{legAzimuth=it},if(en)"Azimuth °" else "آزیموت (درجه)",Modifier.weight(1f))}
+  Button(onClick={val d=legDistance.toDoubleOrNull();val a=legAzimuth.toDoubleOrNull();if(d!=null&&a!=null&&d>0&&legName.isNotBlank()){legs.add(TraverseLeg(legName,d,a));legName="L${legs.size+1}";result=null}},modifier=Modifier.fillMaxWidth()){Text(if(en)"Add traverse leg" else "افزودن ضلع پیمایش")}
+  Text(if(en)"Legs: ${legs.size}" else "تعداد اضلاع: ${legs.size}")
+  legs.forEachIndexed{i,l->Text("${i+1}. ${l.name} | ${l.distance} m | Az ${l.azimuthDeg}°")}
+  Button(onClick={val se=e0.toDoubleOrNull();val sn=n0.toDoubleOrNull();val sz=z0.toDoubleOrNull();if(se!=null&&sn!=null&&sz!=null&&legs.isNotEmpty())result=runCatching{SurveyMath.bowditch(Point3("START",se,sn,sz),legs.toList())}.getOrNull()},enabled=legs.size>=2,modifier=Modifier.fillMaxWidth()){Text(if(en)"Adjust closed traverse (Bowditch)" else "تعدیل پیمایش بسته (Bowditch)")}
+  result?.let{r->Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Linear misclosure: ${"%.4f".format(Locale.US,r.linearMisclosure)} m");Text("Perimeter: ${"%.3f".format(Locale.US,r.perimeter)} m");Text("Relative precision: ${r.relativePrecision}");r.points.forEach{p->Text("${p.name}: E ${"%.4f".format(Locale.US,p.e)}  N ${"%.4f".format(Locale.US,p.n)}")}}}}
+  OutlinedButton(onClick={legs.clear();result=null},enabled=legs.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(if(en)"Clear traverse" else "پاک‌کردن پیمایش")}
  }
 }
 
