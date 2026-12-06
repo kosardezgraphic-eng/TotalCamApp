@@ -1,18 +1,17 @@
 package com.totalstation.sim.data
 
 import androidx.room.*
-import androidx.room.ForeignKey.CASCADE
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName="jobs")
 data class JobEntity(@PrimaryKey(autoGenerate=true) val id: Long=0,val name: String,val description: String,val created: Long,val sceneJson: String?=null)
-@Entity(tableName="points",foreignKeys=[ForeignKey(entity=JobEntity::class,parentColumns=["id"],childColumns=["jobId"],onDelete=CASCADE)],indices=[Index(value=["jobId","name"],unique=true)])
+@Entity(tableName="points",foreignKeys=[ForeignKey(entity=JobEntity::class,parentColumns=["id"],childColumns=["jobId"],onDelete=ForeignKey.CASCADE)],indices=[Index(value=["jobId","name"],unique=true)])
 data class PointEntity(@PrimaryKey(autoGenerate=true) val id: Long=0,val jobId: Long,val name: String,val e: Double,val n: Double,val h: Double,val code: String,val description: String,val created: Long)
-@Entity(tableName="observations",foreignKeys=[ForeignKey(entity=PointEntity::class,parentColumns=["id"],childColumns=["pointId"],onDelete=CASCADE)],indices=[Index("pointId")])
+@Entity(tableName="observations",foreignKeys=[ForeignKey(entity=PointEntity::class,parentColumns=["id"],childColumns=["pointId"],onDelete=ForeignKey.CASCADE)],indices=[Index("pointId")])
 data class ObservationEntity(@PrimaryKey(autoGenerate=true) val id: Long=0,val pointId: Long,val hz: Double,val v: Double,val sd: Double,val hd: Double,val vd: Double,val face: String,val stationE: Double,val stationN: Double,val stationH: Double,val hi: Double,val orientation: Double,val hr: Double,val model: String,val edm: String,val prismMeters: Double,val ppm: Double,val curvature: Boolean,val refraction: Double,val noise: Boolean,val angleSeconds: Double,val collimation: Double,val tiltingAxis: Double,val indexError: Double,val tiltE: Double,val tiltN: Double,val compensate: Boolean,val seed: Int,val target: String,val created: Long)
-@Entity(tableName="setups",foreignKeys=[ForeignKey(entity=JobEntity::class,parentColumns=["id"],childColumns=["jobId"],onDelete=CASCADE)])
+@Entity(tableName="setups",foreignKeys=[ForeignKey(entity=JobEntity::class,parentColumns=["id"],childColumns=["jobId"],onDelete=ForeignKey.CASCADE)])
 data class SetupEntity(@PrimaryKey val jobId: Long,val e: Double,val n: Double,val h: Double,val hi: Double,val orientation: Double)
-@Entity(tableName="attempts",foreignKeys=[ForeignKey(entity=JobEntity::class,parentColumns=["id"],childColumns=["jobId"],onDelete=CASCADE)],indices=[Index("jobId")])
+@Entity(tableName="attempts",foreignKeys=[ForeignKey(entity=JobEntity::class,parentColumns=["id"],childColumns=["jobId"],onDelete=ForeignKey.CASCADE)],indices=[Index("jobId")])
 data class AttemptEntity(@PrimaryKey(autoGenerate=true) val id: Long=0,val jobId: Long,val scenario: String,val score: Int,val errorMeters: Double,val seconds: Long,val feedbackEn: String,val feedbackFa: String,val created: Long)
 @Dao
 interface SurveyDao {

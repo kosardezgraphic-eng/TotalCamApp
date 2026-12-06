@@ -58,6 +58,8 @@ import kotlin.math.*
     OutlinedButton(onClick={ vm.tool {
         val m=requireNotNull(it.lastObservation) { "Measure the object base first / ابتدا پای شیء را اندازه بگیرید" }
         val v=if(it.face==Face.I) it.v else TAU-it.v
+        val hz=if(it.face==Face.I) it.hz else wrap(it.hz-PI)
+        require(abs(signed(hz-m.reading.faceOne().hz))<radians(0.05)) { "Keep the base horizontal direction / امتداد افقی پای شیء را حفظ کنید" }
         require(abs(sin(v))>1e-5)
         val h=m.setup.point.h+m.setup.hi+m.reduced.hd/tan(v)
         "Remote object elevation H ${number(h)} m\n"+text(s,"Uses last measured base distance and current telescope V.","با فاصله افقی آخرین اندازه‌گیری و زاویه قائم فعلی.")

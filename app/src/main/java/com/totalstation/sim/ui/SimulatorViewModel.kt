@@ -59,11 +59,13 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
         operation?.cancel(); pointsCollector?.cancel()
         mutable.update { it.copy(jobId=id,setup=null,measurement=null,lastObservation=null,busy=false,points=emptyList(),attempts=emptyList(),controls=emptyList(),setReadings=emptyList()) }
         pointsCollector=viewModelScope.launch {
+            try {
             val scene=repo.loadScene(id)
             val saved=repo.loadSetup(id)
             val scenario=scene?.first ?: Scenarios.all.first()
             mutable.update { it.copy(setup=saved,scenario=scenario,truth=Setup(scenario.station,scene?.second ?: 1.5),targetIndex=0,hz=0.0,v=PI/2,face=Face.I) }
             combine(repo.points(id),repo.attempts(id)) { points,attempts -> points to attempts }.collect { (points,attempts) -> mutable.update { it.copy(points=points,attempts=attempts) } }
+            } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.update { it.copy(message=e.message) } }
         }
     }
     fun scenario(id: Int) {

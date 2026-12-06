@@ -7,8 +7,12 @@ data class Job(val id: Long = 0, val name: String, val description: String = "",
 data class StoredPoint(val id: Long = 0, val jobId: Long, val name: String, val coordinate: Point, val code: String = "", val description: String = "", val created: Long = System.currentTimeMillis())
 data class Measurement(val reading: Reading, val reduced: Reduced, val setup: Setup, val hr: Double, val settings: Settings, val model: Model, val targetName: String, val seed: Int, val created: Long = System.currentTimeMillis())
 data class UserSettings(val model: Model = Model.TS06, val persian: Boolean = true, val dark: Boolean = true, val sound: Boolean = true, val haptic: Boolean = true, val instruments: Map<Model,Settings> = Model.entries.associateWith { Settings(angleSeconds=Profile.of(it).angleSeconds) })
-data class SceneTarget(val name: String, val point: Point, val hr: Double = 1.5, val prismConstantMeters: Double = 0.0)
-data class Scenario(val id: Int, val nameEn: String, val nameFa: String, val station: Point, val targets: List<SceneTarget>, val obstacles: List<Obstacle> = emptyList(), val atmosphere: Atmosphere = Atmosphere())
+data class SceneTarget(val name: String, val point: Point, val hr: Double = 1.5, val prismConstantMeters: Double = 0.0) {
+    init { require(name.isNotBlank() && hr.isFinite() && hr>=0 && prismConstantMeters.isFinite() && kotlin.math.abs(prismConstantMeters)<1) }
+}
+data class Scenario(val id: Int, val nameEn: String, val nameFa: String, val station: Point, val targets: List<SceneTarget>, val obstacles: List<Obstacle> = emptyList(), val atmosphere: Atmosphere = Atmosphere()) {
+    init { require(targets.isNotEmpty() && targets.map { it.name }.distinct().size==targets.size) { "Target names must be unique / نام اهداف باید یکتا باشد" } }
+}
 object Scenarios {
     val all = listOf(
         Scenario(0,"Detail survey","برداشت جزئیات",Point(1000.0,1000.0,100.0),listOf(SceneTarget("CP1",Point(1000.0,1100.0,100.0)),SceneTarget("P2",Point(1040.0,1080.0,102.0)),SceneTarget("P3",Point(970.0,1060.0,98.5)),SceneTarget("P4",Point(1060.0,1020.0,101.0))),listOf(Obstacle(Point(1015.0,1025.0,98.0),Point(1025.0,1040.0,108.0)))),
