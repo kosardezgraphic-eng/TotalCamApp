@@ -92,6 +92,11 @@ fun SimulatorApp(vm: SimulatorViewModel) {
                         Page.TELESCOPE -> {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text(text(s,"TELESCOPE","تلسکوپ"),style=MaterialTheme.typography.titleLarge); Text("FACE ${s.face}",color=MaterialTheme.colorScheme.primary) }
                             TargetSelector(s,vm)
+                            var hrText by remember(s.preferences.prismHeight) { mutableStateOf(number(s.preferences.prismHeight)) }
+                            var hrError by remember { mutableStateOf<String?>(null) }
+                            Field(text(s,"Entered prism height HR (m)","ارتفاع واردشده منشور HR (متر)"),hrText,{ hrText=it },true)
+                            TextButton(onClick={ try { vm.prismHeight(parse(hrText)); hrError=null } catch(e: Exception) { hrError=e.message } }) { Text(text(s,"Apply HR","اعمال ارتفاع منشور")) }
+                            hrError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
                             BoxWithConstraints {
                                 if(maxWidth>700.dp) Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { Telescope(s,vm,Modifier.weight(2f).height(350.dp)); FieldMap(s,Modifier.weight(1f).height(350.dp)) }
                                 else Telescope(s,vm,Modifier.fillMaxWidth().height(300.dp))

@@ -47,9 +47,10 @@ private val Context.preferences by preferencesDataStore("instrument_settings")
 @Singleton
 class DataStoreSettings @Inject constructor(@ApplicationContext private val context: Context): SettingsRepository {
     private val model=stringPreferencesKey("model"); private val persian=booleanPreferencesKey("persian"); private val dark=booleanPreferencesKey("dark"); private val sound=booleanPreferencesKey("sound"); private val haptic=booleanPreferencesKey("haptic")
+    private val hr=doublePreferencesKey("entered_hr")
     private val instruments=stringPreferencesKey("instruments_v1")
-    override val settings=context.preferences.data.catch { if(it is IOException) emit(emptyPreferences()) else throw it }.map { p -> UserSettings(Model.entries.find { it.name==p[model] } ?: Model.TS06,p[persian]?:true,p[dark]?:true,p[sound]?:true,p[haptic]?:true,decodeInstruments(p[instruments])) }
-    override suspend fun save(settings: UserSettings) { context.preferences.edit { it[model]=settings.model.name; it[persian]=settings.persian; it[dark]=settings.dark; it[sound]=settings.sound; it[haptic]=settings.haptic; it[instruments]=encodeInstruments(settings.instruments) } }
+    override val settings=context.preferences.data.catch { if(it is IOException) emit(emptyPreferences()) else throw it }.map { p -> UserSettings(Model.entries.find { it.name==p[model] } ?: Model.TS06,p[persian]?:true,p[dark]?:true,p[sound]?:true,p[haptic]?:true,decodeInstruments(p[instruments]),p[hr]?.takeIf { it.isFinite() && it>=0 } ?: 1.5) }
+    override suspend fun save(settings: UserSettings) { context.preferences.edit { it[model]=settings.model.name; it[persian]=settings.persian; it[dark]=settings.dark; it[sound]=settings.sound; it[haptic]=settings.haptic; it[instruments]=encodeInstruments(settings.instruments); it[hr]=settings.prismHeight } }
 }
 
 private fun encodeInstruments(settings: Map<Model,Settings>): String = JSONObject().apply {

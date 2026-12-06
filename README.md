@@ -9,13 +9,13 @@
 پیش‌نیاز: Android Studio، JDK 17، Android SDK Platform 35 و اتصال اینترنت برای دریافت اولیه وابستگی‌های Build. **خود اپ در زمان اجرا اینترنت نمی‌خواهد** و مجوز INTERNET ندارد.
 
 ```bash
-./gradlew :core:surveying:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+./gradlew :core:surveying:test :core:domain:test :app:assembleDebug :app:lintDebug
 ```
 
 Windows:
 
 ```bat
-gradlew.bat :core:surveying:test :app:testDebugUnitTest :app:assembleDebug
+gradlew.bat :core:surveying:test :core:domain:test :app:assembleDebug
 ```
 
 اگر SDK خودکار شناسایی نشد، فایل محلی و غیرقابل‌کامیت `local.properties` بسازید:
@@ -99,4 +99,4 @@ CI فایل APK را در صورت موفقیت Build در artifact با نام 
 - [راهنمای آزمون و وضعیت اعتبارسنجی](docs/VERIFICATION.md)
 - [نقشه راه MVP تا نسخه کامل](docs/ROADMAP.fa.md)
 
-موتور خالص در `core/surveying` است. لایه‌های domain، data، ui و اتصال DI در ماژول Android قرار دارند. وابستگی جهت‌دار است؛ domain به Android/Room/Compose وابسته نیست. جداکردن فیزیکی featureها به ماژول‌های بیشتر در مرحله توسعه تیمی برنامه‌ریزی شده است.
+موتور خالص در `core/surveying` است. domain در ماژول خالص `core/domain` و لایه‌های data، ui و اتصال DI در ماژول Android قرار دارند. وابستگی جهت‌دار است؛ domain به Android/Room/Compose وابسته نیست. جداکردن فیزیکی featureها به ماژول‌های بیشتر در مرحله توسعه تیمی برنامه‌ریزی شده است.

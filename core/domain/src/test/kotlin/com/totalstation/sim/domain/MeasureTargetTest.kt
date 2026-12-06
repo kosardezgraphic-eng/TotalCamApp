@@ -1,8 +1,8 @@
 package com.totalstation.sim.domain
 
 import com.totalstation.engine.*
-import org.junit.Test
-import org.junit.Assert.*
+import org.junit.jupiter.api.Test
+import kotlin.test.*
 import kotlin.math.*
 
 class MeasureTargetTest {
@@ -17,6 +17,12 @@ class MeasureTargetTest {
     @Test fun incorrectStationIsNotSilentlyCorrected() { val p=measure(truth.copy(point=truth.point.copy(e=1001.0))).reduced.point; assertEquals(target.point.e+1,p.e,1e-8) }
     @Test fun wrongHiBiasesElevation() { assertEquals(target.point.h+0.3,measure(truth.copy(hi=1.8)).reduced.point.h,1e-8) }
     @Test fun pointingErrorAffectsEncoder() { val ideal=Survey.ideal(truth,target.point,target.hr); assertEquals(arcSeconds(5.0),signed(measure(hzOffset=arcSeconds(5.0)).reading.hz-ideal.hz),1e-10) }
-    @Test(expected=IllegalArgumentException::class) fun missesPrism() { measure(hzOffset=radians(1.0)) }
-    @Test(expected=IllegalArgumentException::class) fun obstructedSight() { measure(obstacles=listOf(Obstacle(Point(1000.0,1040.0,90.0),Point(1010.0,1060.0,120.0)))) }
+    @Test fun missesPrism() { assertFailsWith<IllegalArgumentException> { measure(hzOffset=radians(1.0)) } }
+    @Test fun obstructedSight() { assertFailsWith<IllegalArgumentException> { measure(obstacles=listOf(Obstacle(Point(1000.0,1040.0,90.0),Point(1010.0,1060.0,120.0)))) } }
+    @Test fun incorrectPrismHeightBiasesResult() {
+        val ideal=Survey.ideal(truth,target.point,target.hr)
+        val m=MeasureTarget()(truth,truth,target,Face.I,Profile.of(Model.TS06),settings,42,ideal.hz,ideal.v,emptyList(),enteredHr=1.8)
+        assertEquals(target.point.h-0.3,m.reduced.point.h,1e-8)
+    }
+
 }

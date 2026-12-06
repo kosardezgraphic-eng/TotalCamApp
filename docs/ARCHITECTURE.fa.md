@@ -4,7 +4,7 @@
 
 ```text
 :app
- ├── ui ───────────► domain ───────────► :core:surveying
+ ├── ui ───────────► :core:domain ──────► :core:surveying
  │                    ▲
  ├── data ────────────┘
  └── di ── اتصال قراردادها به پیاده‌سازی‌ها
@@ -12,7 +12,7 @@
 :core:surveying ── Kotlin/JVM + کتابخانه استاندارد
 ```
 
-موتور مستقل و قابل آزمون است. برای کوچک نگه‌داشتن MVP، featureها و لایه‌های Android در یک ماژول با پکیج‌های جدا قرار دارند؛ دیاگرام چندماژولی مرحله طراحی، هدف توسعه آینده است و در نسخه فعلی به‌عنوان ساختار اجراشده معرفی نمی‌شود.
+موتور مستقل و قابل آزمون است. برای کوچک نگه‌داشتن MVP، featureها و لایه‌های UI/Data در یک ماژول Android با پکیج‌های جدا قرار دارند؛ domain نیز یک ماژول مستقل Kotlin/JVM است؛ دیاگرام چندماژولی مرحله طراحی، هدف توسعه آینده است و در نسخه فعلی به‌عنوان ساختار اجراشده معرفی نمی‌شود.
 
 ## جریان اجرا
 
@@ -39,7 +39,6 @@ Compose → Action → SimulatorViewModel → Use case / Repository
 app/src/main/java/com/totalstation/sim/
 ├── SimulatorApplication.kt
 ├── MainActivity.kt
-├── domain/Repository.kt
 ├── data/
 │   ├── Database.kt
 │   ├── Repositories.kt
@@ -53,6 +52,10 @@ app/src/main/java/com/totalstation/sim/
     ├── Forms.kt
     ├── ToolsScreen.kt
     └── ExportMenu.kt
+
+core/domain/src/
+├── main/kotlin/com/totalstation/sim/domain/Repository.kt
+└── test/kotlin/com/totalstation/sim/domain/MeasureTargetTest.kt
 
 core/surveying/src/
 ├── main/kotlin/com/totalstation/engine/

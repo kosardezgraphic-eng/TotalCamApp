@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 data class Job(val id: Long = 0, val name: String, val description: String = "", val created: Long = System.currentTimeMillis())
 data class StoredPoint(val id: Long = 0, val jobId: Long, val name: String, val coordinate: Point, val code: String = "", val description: String = "", val created: Long = System.currentTimeMillis())
 data class Measurement(val reading: Reading, val reduced: Reduced, val setup: Setup, val hr: Double, val settings: Settings, val model: Model, val targetName: String, val seed: Int, val created: Long = System.currentTimeMillis())
-data class UserSettings(val model: Model = Model.TS06, val persian: Boolean = true, val dark: Boolean = true, val sound: Boolean = true, val haptic: Boolean = true, val instruments: Map<Model,Settings> = Model.entries.associateWith { Settings(angleSeconds=Profile.of(it).angleSeconds) })
+data class UserSettings(val model: Model = Model.TS06, val persian: Boolean = true, val dark: Boolean = true, val sound: Boolean = true, val haptic: Boolean = true, val instruments: Map<Model,Settings> = Model.entries.associateWith { Settings(angleSeconds=Profile.of(it).angleSeconds) }, val prismHeight: Double = 1.5)
 data class SceneTarget(val name: String, val point: Point, val hr: Double = 1.5, val prismConstantMeters: Double = 0.0) {
     init { require(name.isNotBlank() && hr.isFinite() && hr>=0 && prismConstantMeters.isFinite() && kotlin.math.abs(prismConstantMeters)<1) }
 }
@@ -45,7 +45,8 @@ interface SettingsRepository {
 }
 /** Keeps scene truth separate from the user's potentially incorrect station solution. */
 class MeasureTarget {
-    operator fun invoke(truth: Setup, user: Setup, target: SceneTarget, face: Face, profile: Profile, settings: Settings, seed: Int, hz: Double, v: Double, obstacles: List<Obstacle>,atmosphere: Atmosphere = Atmosphere()): Measurement {
+    operator fun invoke(truth: Setup, user: Setup, target: SceneTarget, face: Face, profile: Profile, settings: Settings, seed: Int, hz: Double, v: Double, obstacles: List<Obstacle>,atmosphere: Atmosphere = Atmosphere(),enteredHr: Double = target.hr): Measurement {
+        require(enteredHr.isFinite() && enteredHr>=0)
         val ideal = Survey.ideal(truth,target.point,target.hr,face)
         val hzTolerance = maxOf(arcSeconds(20.0),kotlin.math.atan2(0.12,ideal.sd))
         require(kotlin.math.abs(signed(ideal.hz-hz)) < hzTolerance && kotlin.math.abs(signed(ideal.v-v)) < hzTolerance) { "Aim at the prism / منشور را نشانه‌روی کنید" }
@@ -54,6 +55,6 @@ class MeasureTarget {
         val raw=Survey.simulate(truth,target.point,target.hr,face,profile,settings,kotlin.random.Random(seed),atmosphere,target.prismConstantMeters)
         // EDM locks onto the prism, but encoder angles still follow the actual aim.
         val reading=raw.copy(hz=wrap(raw.hz+signed(hz-ideal.hz)),v=wrap(raw.v+signed(v-ideal.v)))
-        return Measurement(reading,Survey.reduce(user,reading,target.hr,settings),user,target.hr,settings,profile.model,target.name,seed)
+        return Measurement(reading,Survey.reduce(user,reading,enteredHr,settings),user,enteredHr,settings,profile.model,target.name,seed)
     }
 }

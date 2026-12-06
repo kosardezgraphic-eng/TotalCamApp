@@ -117,7 +117,7 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
                 val profile=Profile.of(snapshot.preferences.model)
                 delay(profile.millis)
                 val seed=kotlin.random.Random.nextInt()
-                val m=measureTarget(snapshot.truth,setup,snapshot.target,snapshot.face,profile,snapshot.settings,seed,snapshot.hz,snapshot.v,snapshot.scenario.obstacles,snapshot.scenario.atmosphere)
+                val m=measureTarget(snapshot.truth,setup,snapshot.target,snapshot.face,profile,snapshot.settings,seed,snapshot.hz,snapshot.v,snapshot.scenario.obstacles,snapshot.scenario.atmosphere,snapshot.preferences.prismHeight)
                 mutable.update { it.copy(busy=false,measurement=m,lastObservation=m,successCount=it.successCount+1,tutorialStep=maxOf(it.tutorialStep,2)) }
             } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.update { it.copy(busy=false,message=e.message) } }
         }
@@ -201,7 +201,7 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
                     mutable.update { it.copy(targetIndex=i,hz=ideal.hz,v=ideal.v) }
                     delay(Profile.of(Model.TS09).millis)
                     val seed=kotlin.random.Random.nextInt()
-                    val m=measureTarget(s.truth,setup,target,s.face,Profile.of(Model.TS09),s.settings,seed,ideal.hz,ideal.v,s.scenario.obstacles,s.scenario.atmosphere)
+                    val m=measureTarget(s.truth,setup,target,s.face,Profile.of(Model.TS09),s.settings,seed,ideal.hz,ideal.v,s.scenario.obstacles,s.scenario.atmosphere,s.preferences.prismHeight)
                     repo.savePoint(StoredPoint(jobId=id,name="Q${System.currentTimeMillis()}-$i",coordinate=m.reduced.point,code="QUICK"),m)
                     count++
                     mutable.update { it.copy(lastObservation=m,successCount=it.successCount+1) }
@@ -209,6 +209,13 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
                 mutable.update { it.copy(busy=false,message="Rapid survey: $count recorded / برداشت سریع: $count نقطه ثبت شد") }
             } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.update { it.copy(busy=false,message=e.message) } }
         }
+    }
+
+    fun prismHeight(height: Double) {
+        require(height.isFinite() && height>=0)
+        operation?.cancel()
+        mutable.update { it.copy(measurement=null,busy=false) }
+        savePreferences(state.value.preferences.copy(prismHeight=height))
     }
 
 }

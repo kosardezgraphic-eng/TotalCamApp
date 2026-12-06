@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :core:surveying:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug 2>&1 | tee verification.log
+          gradle :core:surveying:test :core:domain:test :app:assembleDebug :app:lintDebug 2>&1 | tee verification.log
       - name: Publish failure annotations
         if: failure()
         shell: python
@@ -37,6 +37,7 @@ jobs:
           name: verification-reports
           path: |
             core/surveying/build/reports/
+            core/domain/build/reports/
             app/build/reports/
             verification.log
       - uses: actions/upload-artifact@v4
