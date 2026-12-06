@@ -25,7 +25,9 @@ data class Profile(val model: Model, val angleSeconds: Double, val mm: Double, v
     }
     fun rangeFor(edm: Edm) = when(edm) { Edm.REFLECTORLESS -> range / 8; Edm.TAPE -> range / 4; Edm.LONG_RANGE -> range * 1.5; else -> range }
 }
-data class InstrumentErrors(val collimation: Double = 0.0, val tiltingAxis: Double = 0.0, val index: Double = 0.0, val tiltE: Double = 0.0, val tiltN: Double = 0.0, val compensate: Boolean = true)
+data class InstrumentErrors(val collimation: Double = 0.0, val tiltingAxis: Double = 0.0, val index: Double = 0.0, val tiltE: Double = 0.0, val tiltN: Double = 0.0, val compensate: Boolean = true) {
+    init { require(listOf(collimation,tiltingAxis,index,tiltE,tiltN).all { it.isFinite() && abs(it)<=radians(1.0) }) { "Instrument errors must be within ±1 degree" } }
+}
 data class Settings(val edm: Edm = Edm.PRISM, val prismMeters: Double = 0.0, val ppm: Double = 0.0, val curvature: Boolean = false, val refraction: Double = 0.13, val noise: Boolean = true, val angleSeconds: Double = 5.0, val errors: InstrumentErrors = InstrumentErrors()) {
     init { require(prismMeters.isFinite() && ppm.isFinite() && abs(ppm) < 10000); require(refraction in 0.0..1.0 && angleSeconds > 0 && angleSeconds.isFinite()) }
 }
@@ -73,6 +75,7 @@ object Survey {
         require(r.sd <= profile.rangeFor(settings.edm)) { "Target outside EDM range" }
         val f = if (face == Face.I) 1.0 else -1.0
         val v1 = r.faceOne().v; val err = settings.errors
+        require(!err.compensate || hypot(err.tiltE,err.tiltN)<=arcSeconds(240.0)) { "Compensator out of range (4 arcmin)" }
         require(abs(sin(v1)) > 1e-5) { "Zenith singularity" }
         val az = r.faceOne().hz + setup.orientation
         val tilt = if (err.compensate) 0.0 else err.tiltE * sin(az) + err.tiltN * cos(az)

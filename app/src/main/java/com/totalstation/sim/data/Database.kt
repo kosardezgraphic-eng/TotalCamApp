@@ -5,7 +5,7 @@ import androidx.room.ForeignKey.CASCADE
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName="jobs")
-data class JobEntity(@PrimaryKey(autoGenerate=true) val id: Long=0,val name: String,val description: String,val created: Long)
+data class JobEntity(@PrimaryKey(autoGenerate=true) val id: Long=0,val name: String,val description: String,val created: Long,val sceneJson: String?=null)
 @Entity(tableName="points",foreignKeys=[ForeignKey(entity=JobEntity::class,parentColumns=["id"],childColumns=["jobId"],onDelete=CASCADE)],indices=[Index(value=["jobId","name"],unique=true)])
 data class PointEntity(@PrimaryKey(autoGenerate=true) val id: Long=0,val jobId: Long,val name: String,val e: Double,val n: Double,val h: Double,val code: String,val description: String,val created: Long)
 @Entity(tableName="observations",foreignKeys=[ForeignKey(entity=PointEntity::class,parentColumns=["id"],childColumns=["pointId"],onDelete=CASCADE)],indices=[Index("pointId")])
@@ -19,6 +19,10 @@ interface SurveyDao {
     @Query("SELECT * FROM jobs ORDER BY created DESC") fun jobs(): Flow<List<JobEntity>>
     @Insert suspend fun insertJob(job: JobEntity): Long
     @Update suspend fun updateJob(job: JobEntity)
+    @Query("UPDATE jobs SET name=:name, description=:description WHERE id=:id") suspend fun editJob(id: Long,name: String,description: String)
+    @Query("UPDATE jobs SET sceneJson=:json WHERE id=:id") suspend fun saveScene(id: Long,json: String)
+    @Query("SELECT sceneJson FROM jobs WHERE id=:id") suspend fun scene(id: Long): String?
+    @Query("DELETE FROM setups WHERE jobId=:id") suspend fun clearSetup(id: Long)
     @Query("DELETE FROM jobs WHERE id=:id") suspend fun deleteJob(id: Long)
     @Query("SELECT * FROM points WHERE jobId=:jobId ORDER BY name COLLATE NOCASE") fun points(jobId: Long): Flow<List<PointEntity>>
     @Insert suspend fun insertPoint(point: PointEntity): Long

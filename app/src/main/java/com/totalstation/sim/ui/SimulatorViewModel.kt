@@ -33,7 +33,7 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
     private var operation: kotlinx.coroutines.Job?=null
     private var started=System.currentTimeMillis()
     init {
-        viewModelScope.launch { preferences.settings.collect { pref -> mutable.update { it.copy(preferences=pref) } } }
+        viewModelScope.launch { preferences.settings.collect { pref -> mutable.update { it.copy(preferences=pref,settings=pref.instruments.getValue(pref.model)) } } }
         viewModelScope.launch { repo.jobs.collect { jobs ->
             mutable.update { it.copy(jobs=jobs) }
             val selected=state.value.jobId
@@ -47,8 +47,8 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
     fun clearMessage() { mutable.update { it.copy(message=null) } }
     fun page(page: Page) { mutable.update { it.copy(page=page) } }
     fun chooseModel(model: Model) {
-        val p=Profile.of(model)
-        mutable.update { it.copy(modelChosen=true,settings=it.settings.copy(angleSeconds=p.angleSeconds),measurement=null) }
+        operation?.cancel(); mutable.update { it.copy(busy=false) }
+        mutable.update { it.copy(modelChosen=true,settings=it.preferences.instruments.getValue(model),measurement=null) }
         savePreferences(state.value.preferences.copy(model=model))
     }
     fun savePreferences(settings: UserSettings) { mutable.update { it.copy(preferences=settings) }; run { preferences.save(settings) } }
@@ -57,10 +57,12 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
     fun deleteJob(id: Long)=run { repo.deleteJob(id) }
     fun selectJob(id: Long) {
         operation?.cancel(); pointsCollector?.cancel()
-        mutable.update { it.copy(jobId=id,setup=null,measurement=null,busy=false,points=emptyList()) }
+        mutable.update { it.copy(jobId=id,setup=null,measurement=null,lastObservation=null,busy=false,points=emptyList(),attempts=emptyList(),controls=emptyList(),setReadings=emptyList()) }
         pointsCollector=viewModelScope.launch {
+            val scene=repo.loadScene(id)
             val saved=repo.loadSetup(id)
-            mutable.update { it.copy(setup=saved) }
+            val scenario=scene?.first ?: Scenarios.all.first()
+            mutable.update { it.copy(setup=saved,scenario=scenario,truth=Setup(scenario.station,scene?.second ?: 1.5),targetIndex=0,hz=0.0,v=PI/2,face=Face.I) }
             combine(repo.points(id),repo.attempts(id)) { points,attempts -> points to attempts }.collect { (points,attempts) -> mutable.update { it.copy(points=points,attempts=attempts) } }
         }
     }
@@ -69,13 +71,16 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
         val scene=Scenarios.all.first { it.id==id }
         started=System.currentTimeMillis()
         mutable.update { it.copy(scenario=scene,truth=Setup(scene.station),setup=null,targetIndex=0,measurement=null,hz=0.0,v=PI/2,face=Face.I,busy=false,tutorialStep=0,controls=emptyList(),setReadings=emptyList(),lastObservation=null) }
+        state.value.jobId?.let { id -> run { repo.saveScene(id,scene,1.5) } }
     }
     fun updateScene(station: Point,hi: Double,targets: List<SceneTarget>) {
         require(targets.isNotEmpty())
         operation?.cancel()
-        mutable.update { it.copy(scenario=it.scenario.copy(station=station,targets=targets),truth=Setup(station,hi),setup=null,measurement=null,busy=false) }
+        mutable.update { it.copy(scenario=it.scenario.copy(station=station,targets=targets),truth=Setup(station,hi),setup=null,measurement=null,lastObservation=null,busy=false,controls=emptyList(),setReadings=emptyList()) }
+        val s=state.value
+        s.jobId?.let { id -> run { repo.saveScene(id,s.scenario,hi) } }
     }
-    fun target(index: Int) { mutable.update { it.copy(targetIndex=index,measurement=null) } }
+    fun target(index: Int) { if(state.value.busy) return; mutable.update { it.copy(targetIndex=index,measurement=null) } }
     fun move(hzDelta: Double,vDelta: Double) {
         if(state.value.busy) return
         mutable.update {
@@ -86,9 +91,16 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
     fun aim() { val s=state.value; runCatching { Survey.ideal(s.truth,s.target.point,s.target.hr,s.face) }.onSuccess { r -> mutable.update { it.copy(hz=r.hz,v=r.v,measurement=null) } }.onFailure { e -> mutable.update { it.copy(message=e.message) } } }
     fun face() { if(state.value.busy) return; mutable.update { it.copy(face=if(it.face==Face.I) Face.II else Face.I,hz=wrap(it.hz+PI),v=wrap(TAU-it.v),measurement=null) } }
     fun optics(zoom: Double,focus: Double) { mutable.update { it.copy(zoom=zoom,focus=focus) } }
-    fun configure(settings: Settings) { mutable.update { it.copy(settings=settings,measurement=null) } }
+    fun configure(settings: Settings) {
+        operation?.cancel()
+        mutable.update { it.copy(settings=settings,measurement=null,busy=false) }
+        val pref=state.value.preferences
+        savePreferences(pref.copy(instruments=pref.instruments+(pref.model to settings)))
+    }
     fun setup(point: Point,hi: Double,backsight: Point,circle: Double)=run {
         val id=requireNotNull(state.value.jobId) { "Create a job first / ابتدا پروژه بسازید" }
+        operation?.cancel()
+        mutable.update { it.copy(busy=false) }
         val setup=Setup(point,hi,Survey.orientation(point,backsight,circle))
         repo.saveSetup(id,setup)
         mutable.update { it.copy(setup=setup,measurement=null,tutorialStep=maxOf(it.tutorialStep,1),message="Station saved / استقرار ذخیره شد") }
@@ -163,6 +175,38 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
         val reduced=Survey.reduce(m.setup,mean,m.hr,m.settings)
         mutable.update { s -> s.copy(measurement=m.copy(reading=mean,reduced=reduced,created=System.currentTimeMillis())) }
         "Mean Hz ${number(degrees(mean.hz),6)}° V ${number(degrees(mean.v),6)}°\nSD ${number(mean.sd)} m\nE ${number(reduced.point.e)} N ${number(reduced.point.n)} H ${number(reduced.point.h)}"
+    }
+
+    fun beginFreeStation()=run {
+        val s=state.value; val id=requireNotNull(s.jobId) { "Create a job first / ابتدا پروژه بسازید" }
+        val provisional=Setup(Point(0.0,0.0,0.0),s.truth.hi)
+        repo.saveSetup(id,provisional)
+        mutable.update { it.copy(setup=provisional,controls=emptyList(),measurement=null,message="Provisional station: measure 3 known controls / استقرار موقت: سه کنترل معلوم را اندازه بگیرید") }
+    }
+    fun rapidSurvey() {
+        val s=state.value
+        if(s.busy) return
+        operation=viewModelScope.launch {
+            mutable.update { it.copy(busy=true,measurement=null) }
+            try {
+                require(s.preferences.model==Model.TS09)
+                val setup=requireNotNull(s.setup) { "Station required / ابتدا استقرار" }; val id=requireNotNull(s.jobId)
+                var count=0
+                for((i,target) in s.scenario.targets.withIndex()) {
+                    val ideal=runCatching { Survey.ideal(s.truth,target.point,target.hr,s.face) }.getOrNull() ?: continue
+                    val from=s.truth.point.copy(h=s.truth.point.h+s.truth.hi); val to=target.point.copy(h=target.point.h+target.hr)
+                    if(s.scenario.obstacles.any { it.blocks(from,to) } || ideal.sd>Profile.of(Model.TS09).rangeFor(s.settings.edm)) continue
+                    mutable.update { it.copy(targetIndex=i,hz=ideal.hz,v=ideal.v) }
+                    delay(Profile.of(Model.TS09).millis)
+                    val seed=kotlin.random.Random.nextInt()
+                    val m=measureTarget(s.truth,setup,target,s.face,Profile.of(Model.TS09),s.settings,seed,ideal.hz,ideal.v,s.scenario.obstacles)
+                    repo.savePoint(StoredPoint(jobId=id,name="Q${System.currentTimeMillis()}-$i",coordinate=m.reduced.point,code="QUICK"),m)
+                    count++
+                    mutable.update { it.copy(lastObservation=m,successCount=it.successCount+1) }
+                }
+                mutable.update { it.copy(busy=false,message="Rapid survey: $count recorded / برداشت سریع: $count نقطه ثبت شد") }
+            } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.update { it.copy(busy=false,message=e.message) } }
+        }
     }
 
 }

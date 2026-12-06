@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 data class Job(val id: Long = 0, val name: String, val description: String = "", val created: Long = System.currentTimeMillis())
 data class StoredPoint(val id: Long = 0, val jobId: Long, val name: String, val coordinate: Point, val code: String = "", val description: String = "", val created: Long = System.currentTimeMillis())
 data class Measurement(val reading: Reading, val reduced: Reduced, val setup: Setup, val hr: Double, val settings: Settings, val model: Model, val targetName: String, val seed: Int, val created: Long = System.currentTimeMillis())
-data class UserSettings(val model: Model = Model.TS06, val persian: Boolean = true, val dark: Boolean = true, val sound: Boolean = true, val haptic: Boolean = true)
+data class UserSettings(val model: Model = Model.TS06, val persian: Boolean = true, val dark: Boolean = true, val sound: Boolean = true, val haptic: Boolean = true, val instruments: Map<Model,Settings> = Model.entries.associateWith { Settings(angleSeconds=Profile.of(it).angleSeconds) })
 data class SceneTarget(val name: String, val point: Point, val hr: Double = 1.5)
 data class Scenario(val id: Int, val nameEn: String, val nameFa: String, val station: Point, val targets: List<SceneTarget>, val obstacles: List<Obstacle> = emptyList())
 object Scenarios {
@@ -32,6 +32,8 @@ interface SurveyRepository {
     suspend fun loadSetup(jobId: Long): Setup?
     fun attempts(jobId: Long): Flow<List<PracticeAttempt>>
     suspend fun saveAttempt(attempt: PracticeAttempt)
+    suspend fun saveScene(jobId: Long,scenario: Scenario,hi: Double)
+    suspend fun loadScene(jobId: Long): Pair<Scenario,Double>?
 }
 interface SettingsRepository {
     val settings: Flow<UserSettings>

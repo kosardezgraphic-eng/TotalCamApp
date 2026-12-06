@@ -73,6 +73,15 @@ fun SimulatorApp(vm: SimulatorViewModel) {
                         Page.FIELD -> {
                             SectionTitle(text(s,"Virtual field","محیط مجازی"),text(s,"Independent coordinates · no hardware","مختصات مستقل · بدون سخت‌افزار"))
                             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) { Scenarios.all.forEach { scene -> FilterChip(selected=s.scenario.id==scene.id,onClick={ vm.scenario(scene.id) },label={ Text(if(s.preferences.persian) scene.nameFa else scene.nameEn) }) } }
+                            if(s.preferences.model==Model.TS09) {
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(onClick=vm::rapidSurvey,enabled=!s.busy && s.setup!=null) { Text(text(s,"▦ Quick survey","▦ برداشت سریع")) }
+                                    FilledTonalButton(onClick={ vm.page(Page.TOOLS) }) { Text(text(s,"◇ Applications","◇ برنامه‌ها")) }
+                                }
+                                Text(text(s,"Quick survey auto-aims at visible scenario prisms; not a surface scanner.","برداشت سریع به منشورهای قابل دید سناریو نشانه می‌رود؛ اسکن سطح نیست."),style=MaterialTheme.typography.labelSmall)
+                            } else {
+                                OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("TS06 / "+text(s,"CLASSIC MENU","منوی کلاسیک")); TextButton(onClick={ vm.page(Page.SETUP) }) { Text(text(s,"1. Station setup","۱. استقرار")) }; TextButton(onClick={ vm.page(Page.TELESCOPE) }) { Text(text(s,"2. Measure & record","۲. اندازه‌گیری و ثبت")) } } }
+                            }
                             FieldMap(s,Modifier.fillMaxWidth().height(310.dp))
                             Text(text(s,"White: station · Green: target · Blue: recorded · Gray: obstacle","سفید: ایستگاه · سبز: هدف · آبی: ثبت‌شده · خاکستری: مانع"),style=MaterialTheme.typography.labelSmall)
                             TargetSelector(s,vm)

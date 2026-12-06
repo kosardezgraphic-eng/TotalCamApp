@@ -42,6 +42,7 @@ import kotlin.math.*
     Button(onClick={ vm.tool { val (p,q)=pair(); val values=legs.split(';').filter { x -> x.isNotBlank() }.map { x -> val v=x.split(','); require(v.size==2); Leg(parse(v[0]),radians(parse(v[1]))) }; val r=Survey.bowditch(p,q,values); "Closure E ${number(r.closureE)} N ${number(r.closureN)}\nf ${number(r.closure)} m; perimeter ${number(r.perimeter)} m\n"+r.points.mapIndexed { i,t -> "$i: ${number(t.e)}, ${number(t.n)}" }.joinToString("\n") } }) { Text(text(s,"Adjust A → B","سرشکنی از اول به دوم")) }
     HorizontalDivider()
     Text(text(s,"Observation sets / free station","مجموعه مشاهدات / ایستگاه آزاد"),style=MaterialTheme.typography.titleMedium)
+    OutlinedButton(onClick=vm::beginFreeStation,enabled=s.jobId!=null) { Text(text(s,"Start provisional free station","شروع استقرار موقت ایستگاه آزاد")) }
     Text(text(s,"Collected controls: ${s.controls.size} · set readings: ${s.setReadings.size}","کنترل‌های جمع‌شده: ${s.controls.size} · قرائت‌های مجموعه: ${s.setReadings.size}"))
     OutlinedButton(onClick=vm::addControl,enabled=s.measurement!=null) { Text(text(s,"Add current observation as known control","افزودن مشاهده فعلی به‌عنوان کنترل معلوم")) }
     Text(text(s,"Control coordinates come from the selected scenario. Measure three non-collinear controls before solving. This solver uses distances for position and directions for orientation.","مختصات کنترل از سناریو گرفته می‌شود. سه کنترل غیرهم‌خط را اندازه بگیرید. این حل‌گر مکان را از فاصله‌ها و جهت‌یابی را از قرائت‌های افقی تعیین می‌کند."),style=MaterialTheme.typography.bodySmall)
