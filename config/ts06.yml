@@ -1,6 +1,0 @@
-model: Leica TS06
-simulation_profile: training
-angle_unit: degree
-distance_unit: meter
-features: [angle_measurement, distance_measurement, backsight, topographic_survey, stakeout]
-note: "Illustrative training profile; not a certified firmware or hardware emulator."
