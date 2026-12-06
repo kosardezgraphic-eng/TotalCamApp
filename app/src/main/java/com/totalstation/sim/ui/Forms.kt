@@ -65,10 +65,11 @@ internal fun parse(value: String): Double {
 
 @Composable fun SceneDialog(s: UiState,vm: SimulatorViewModel,onDismiss: ()->Unit) {
     val p=s.truth.point; val t=s.target
-    FormDialog(text(s,"Edit virtual field truth","ویرایش حقیقت محیط مجازی"),listOf("Station E","Station N","Station H","HI","Target name","Target E","Target N","Target H","HR"),listOf(number(p.e),number(p.n),number(p.h),number(s.truth.hi),t.name,number(t.point.e),number(t.point.n),number(t.point.h),number(t.hr)),onDismiss) { v ->
+    FormDialog(text(s,"Edit virtual field truth","ویرایش حقیقت محیط مجازی"),listOf("Station E","Station N","Station H","HI","Target name","Target E","Target N","Target H","HR",text(s,"True prism constant (mm)","ثابت واقعی منشور (میلی‌متر)"),text(s,"Field temperature (°C)","دمای واقعی محیط"),text(s,"Field pressure (hPa)","فشار واقعی محیط"),text(s,"Field humidity (%)","رطوبت واقعی محیط")),listOf(number(p.e),number(p.n),number(p.h),number(s.truth.hi),t.name,number(t.point.e),number(t.point.n),number(t.point.h),number(t.hr),number(t.prismConstantMeters*1000),number(s.scenario.atmosphere.temperatureC),number(s.scenario.atmosphere.pressureHpa),number(s.scenario.atmosphere.humidityPercent)),onDismiss) { v ->
         val station=Point(parse(v[0]),parse(v[1]),parse(v[2])); val hi=parse(v[3]); val hr=parse(v[8]); require(hi>=0 && hr>=0 && v[4].isNotBlank())
-        val target=t.copy(name=v[4],point=Point(parse(v[5]),parse(v[6]),parse(v[7])),hr=hr)
-        vm.updateScene(station,hi,s.scenario.targets.mapIndexed { i,item -> if(i==s.targetIndex) target else item })
+        val constant=parse(v[9])/1000; require(kotlin.math.abs(constant)<1)
+        val target=t.copy(name=v[4],point=Point(parse(v[5]),parse(v[6]),parse(v[7])),hr=hr,prismConstantMeters=constant)
+        vm.updateScene(station,hi,s.scenario.targets.mapIndexed { i,item -> if(i==s.targetIndex) target else item },Atmosphere(parse(v[10]),parse(v[11]),parse(v[12])))
     }
 }
 @Composable fun RecordDialog(s: UiState,vm: SimulatorViewModel,onDismiss: ()->Unit) {
@@ -116,11 +117,18 @@ internal fun parse(value: String): Double {
     var error by remember { mutableStateOf<String?>(null) }
     Button(onClick={ try { val d=values.map(::parse); vm.configure(s.settings.copy(prismMeters=d[0]/1000,ppm=d[1],angleSeconds=d[2],errors=s.settings.errors.copy(collimation=arcSeconds(d[3]),tiltingAxis=arcSeconds(d[4]),index=arcSeconds(d[5]),tiltE=arcSeconds(d[6]),tiltN=arcSeconds(d[7])))); error=null } catch(e: Exception) { error=e.message } }) { Text(text(s,"Apply numerical settings","اعمال تنظیمات عددی")) }
     error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+    HorizontalDivider()
+    Text(text(s,"Atmospheric ppm calculator (0.85 µm optical model)","محاسبه ppm جوی (مدل اپتیکی ۰٫۸۵ میکرومتر)"),style=MaterialTheme.typography.titleSmall)
+    var temperature by remember { mutableStateOf("20") }; var pressure by remember { mutableStateOf("1013.25") }; var humidity by remember { mutableStateOf("0") }
+    Field(text(s,"Temperature (°C)","دمای ورودی دستگاه"),temperature,{ temperature=it },true)
+    Field(text(s,"Pressure (hPa)","فشار ورودی دستگاه"),pressure,{ pressure=it },true)
+    Field(text(s,"Relative humidity (%)","رطوبت ورودی دستگاه"),humidity,{ humidity=it },true)
+    OutlinedButton(onClick={ try { val ppm=Atmosphere(parse(temperature),parse(pressure),parse(humidity)).correctionPpm(); vm.configure(s.settings.copy(ppm=ppm)); error=null } catch(e: Exception) { error=e.message } }) { Text(text(s,"Calculate / apply ppm","محاسبه و اعمال ppm")) }
     Toggle(text(s,"Random measurement noise","نویز تصادفی اندازه‌گیری"),s.settings.noise) { vm.configure(s.settings.copy(noise=it)) }
     Toggle(text(s,"Curvature and refraction correction","تصحیح انحنا و انکسار"),s.settings.curvature) { vm.configure(s.settings.copy(curvature=it)) }
     Toggle(text(s,"Dual-axis compensator","جبران‌ساز دو محوره"),s.settings.errors.compensate) { vm.configure(s.settings.copy(errors=s.settings.errors.copy(compensate=it))) }
     Bubble(s)
-    Text(text(s,"EDM accuracy: ${Profile.of(s.preferences.model).mm} mm + ${Profile.of(s.preferences.model).ppm} ppm. Refraction k = 0.13. Atmospheric ppm is entered directly. No manufacturer affiliation.","دقت فاصله: ${Profile.of(s.preferences.model).mm} میلی‌متر + ${Profile.of(s.preferences.model).ppm} ppm. ضریب انکسار ۰٫۱۳؛ ppm جوی مستقیم وارد می‌شود. بدون وابستگی به سازنده رسمی."),style=MaterialTheme.typography.bodySmall)
+    Text(text(s,"EDM accuracy: ${Profile.of(s.preferences.model).mm} mm + ${Profile.of(s.preferences.model).ppm} ppm. Refraction k = 0.13. Atmospheric ppm can be entered directly or calculated. No manufacturer affiliation.","دقت فاصله: ${Profile.of(s.preferences.model).mm} میلی‌متر + ${Profile.of(s.preferences.model).ppm} ppm. ضریب انکسار ۰٫۱۳؛ ppm جوی مستقیم یا با محاسبه‌گر وارد می‌شود. بدون وابستگی به سازنده رسمی."),style=MaterialTheme.typography.bodySmall)
 }
 @Composable internal fun Toggle(label: String,value: Boolean,change: (Boolean)->Unit) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Text(label,modifier=Modifier.weight(1f)); Switch(value,change) } }
 private fun edmLabel(s: UiState,e: Edm)=when(e) { Edm.PRISM -> text(s,"Prism","منشور"); Edm.REFLECTORLESS -> text(s,"Reflectorless","بدون منشور"); Edm.TAPE -> text(s,"Reflective tape","صفحه بازتابنده"); Edm.LONG_RANGE -> text(s,"Long range","برد بلند") }

@@ -73,10 +73,10 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
         mutable.update { it.copy(scenario=scene,truth=Setup(scene.station),setup=null,targetIndex=0,measurement=null,hz=0.0,v=PI/2,face=Face.I,busy=false,tutorialStep=0,controls=emptyList(),setReadings=emptyList(),lastObservation=null) }
         state.value.jobId?.let { id -> run { repo.saveScene(id,scene,1.5) } }
     }
-    fun updateScene(station: Point,hi: Double,targets: List<SceneTarget>) {
+    fun updateScene(station: Point,hi: Double,targets: List<SceneTarget>,atmosphere: Atmosphere) {
         require(targets.isNotEmpty())
         operation?.cancel()
-        mutable.update { it.copy(scenario=it.scenario.copy(station=station,targets=targets),truth=Setup(station,hi),setup=null,measurement=null,lastObservation=null,busy=false,controls=emptyList(),setReadings=emptyList()) }
+        mutable.update { it.copy(scenario=it.scenario.copy(station=station,targets=targets,atmosphere=atmosphere),truth=Setup(station,hi),setup=null,measurement=null,lastObservation=null,busy=false,controls=emptyList(),setReadings=emptyList()) }
         val s=state.value
         s.jobId?.let { id -> run { repo.saveScene(id,s.scenario,hi) } }
     }
@@ -115,7 +115,7 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
                 val profile=Profile.of(snapshot.preferences.model)
                 delay(profile.millis)
                 val seed=kotlin.random.Random.nextInt()
-                val m=measureTarget(snapshot.truth,setup,snapshot.target,snapshot.face,profile,snapshot.settings,seed,snapshot.hz,snapshot.v,snapshot.scenario.obstacles)
+                val m=measureTarget(snapshot.truth,setup,snapshot.target,snapshot.face,profile,snapshot.settings,seed,snapshot.hz,snapshot.v,snapshot.scenario.obstacles,snapshot.scenario.atmosphere)
                 mutable.update { it.copy(busy=false,measurement=m,lastObservation=m,successCount=it.successCount+1,tutorialStep=maxOf(it.tutorialStep,2)) }
             } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.update { it.copy(busy=false,message=e.message) } }
         }
@@ -199,7 +199,7 @@ class SimulatorViewModel @Inject constructor(private val repo: SurveyRepository,
                     mutable.update { it.copy(targetIndex=i,hz=ideal.hz,v=ideal.v) }
                     delay(Profile.of(Model.TS09).millis)
                     val seed=kotlin.random.Random.nextInt()
-                    val m=measureTarget(s.truth,setup,target,s.face,Profile.of(Model.TS09),s.settings,seed,ideal.hz,ideal.v,s.scenario.obstacles)
+                    val m=measureTarget(s.truth,setup,target,s.face,Profile.of(Model.TS09),s.settings,seed,ideal.hz,ideal.v,s.scenario.obstacles,s.scenario.atmosphere)
                     repo.savePoint(StoredPoint(jobId=id,name="Q${System.currentTimeMillis()}-$i",coordinate=m.reduced.point,code="QUICK"),m)
                     count++
                     mutable.update { it.copy(lastObservation=m,successCount=it.successCount+1) }

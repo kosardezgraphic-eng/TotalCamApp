@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :core:surveying:test :app:assembleDebug :app:lintDebug --stacktrace 2>&1 | tee verification.log
+          gradle :core:surveying:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug 2>&1 | tee verification.log
       - name: Publish failure annotations
         if: failure()
         shell: python
@@ -26,7 +26,9 @@ jobs:
           from pathlib import Path
           log = Path('verification.log')
           if log.exists():
-              for line in log.read_text(errors='replace').splitlines()[-45:]:
+              lines = log.read_text(errors='replace').splitlines()
+              selected = [line for line in lines if any(key in line for key in ('e: ', 'error:', 'What went wrong', 'Could not', 'Execution failed', 'Caused by:', 'requires', 'SDK location'))]
+              for line in selected[:35] + lines[-20:]:
                   safe = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
                   print(f'::error title=Verification::{safe}')
       - uses: actions/upload-artifact@v4

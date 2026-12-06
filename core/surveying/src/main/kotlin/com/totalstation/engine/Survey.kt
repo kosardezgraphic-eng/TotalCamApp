@@ -70,7 +70,8 @@ object Survey {
         return Reduced(Point(setup.point.e + hd * sin(az), setup.point.n + hd * cos(az), setup.point.h + setup.hi + vd - hr), hd, vd, az)
     }
     /** Raw observations precede user corrections; a wrong correction intentionally biases coordinates. */
-    fun simulate(setup: Setup, target: Point, hr: Double, face: Face, profile: Profile, settings: Settings, random: Random): Reading {
+    fun simulate(setup: Setup, target: Point, hr: Double, face: Face, profile: Profile, settings: Settings, random: Random, atmosphere: Atmosphere = Atmosphere(), physicalPrismMeters: Double = 0.0): Reading {
+        require(physicalPrismMeters.isFinite() && abs(physicalPrismMeters)<1)
         val r = ideal(setup, target, hr, face)
         require(r.sd <= profile.rangeFor(settings.edm)) { "Target outside EDM range" }
         val f = if (face == Face.I) 1.0 else -1.0
@@ -82,7 +83,7 @@ object Survey {
         val hzError = f * (err.collimation / sin(v1) + err.tiltingAxis / tan(v1))
         val angularNoise = if (settings.noise) arcSeconds(settings.angleSeconds) else 0.0
         val sigma = if (settings.noise) profile.mm * 0.001 + r.sd * profile.ppm * 1e-6 else 0.0
-        return Reading(wrap(r.hz + hzError + gaussian(random) * angularNoise), wrap(r.v + err.index + f * tilt + gaussian(random) * angularNoise), max(0.0, r.sd + gaussian(random) * sigma), face)
+        return Reading(wrap(r.hz + hzError + gaussian(random) * angularNoise), wrap(r.v + err.index + f * tilt + gaussian(random) * angularNoise), max(0.0, (r.sd-physicalPrismMeters)*atmosphere.refractiveIndex()/Atmosphere().refractiveIndex() + gaussian(random) * sigma), face)
     }
     fun mean(readings: List<Reading>): Reading {
         require(readings.isNotEmpty())

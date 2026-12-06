@@ -35,4 +35,19 @@ class SurveyTest {
     @Test fun obstacleSlabs() { val o=Obstacle(Point(5.0,-2.0,0.0),Point(7.0,2.0,3.0)); assertTrue(o.blocks(Point(0.0,0.0,1.5),Point(10.0,0.0,1.5))); assertFalse(o.blocks(Point(0.0,0.0,5.0),Point(10.0,0.0,5.0))) }
     @Test fun stakeoutDirections() { val r=Survey.stakeout(Setup(Point(0.0,0.0,0.0)),Point(2.0,5.0,3.0),0.0,Point(0.0,0.0,1.0)); near(5.0,r.forward); near(2.0,r.right); near(2.0,r.cutFill) }
     @Test fun invalidValues() { assertFailsWith<IllegalArgumentException> { Point(Double.NaN,0.0,0.0) }; assertFailsWith<IllegalArgumentException> { Settings(ppm=Double.NaN) }; assertFailsWith<IllegalArgumentException> { Survey.mean(emptyList()) } }
+    @Test fun atmosphereReference() { near(0.0,Atmosphere().correctionPpm()); assertTrue(Atmosphere(35.0,1013.25,0.0).correctionPpm()>0); assertTrue(Atmosphere(20.0,850.0,0.0).correctionPpm()>0) }
+    @Test fun atmosphereAndPrismRoundTrip() {
+        val s=Setup(Point(0.0,0.0,10.0)); val target=Point(200.0,400.0,12.0); val air=Atmosphere(32.0,880.0,55.0)
+        val settings=Settings(prismMeters=-0.03,ppm=air.correctionPpm(),noise=false)
+        val raw=Survey.simulate(s,target,1.5,Face.I,Profile.of(Model.TS09),settings,Random(1),air,-0.03)
+        point(target,Survey.reduce(s,raw,1.5,settings).point)
+    }
+    @Test fun curvatureSign() {
+        val r=Survey.reduce(Setup(Point(0.0,0.0,0.0),0.0),Reading(0.0,PI/2,1000.0),0.0,Settings(curvature=true))
+        near(0.87*1e6/(2*6371000.0),r.point.h)
+    }
+    @Test fun compensatorRange() {
+        assertFailsWith<IllegalArgumentException> { Survey.simulate(Setup(Point(0.0,0.0,0.0)),Point(50.0,50.0,0.0),1.5,Face.I,Profile.of(Model.TS06),Settings(errors=InstrumentErrors(tiltE=arcSeconds(300.0))),Random(1)) }
+    }
+
 }
